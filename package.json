@@ -1,0 +1,20 @@
+{
+  "name": "subtitled-screenings-data",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Data layer spike: subtitled/captioned cinema screenings in London via Data Thistle",
+  "scripts": {
+    "spike": "NODE_USE_ENV_PROXY=1 tsx scripts/spike.ts",
+    "analyse": "tsx scripts/analyse-samples.ts",
+    "dry-run": "NODE_USE_ENV_PROXY=1 tsx scripts/dry-run.ts",
+    "quota": "tsx scripts/quota.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/**/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
