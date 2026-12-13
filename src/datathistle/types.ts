@@ -1,10 +1,10 @@
 /**
- * Raw Data Thistle shapes. PROVISIONAL: written from the public docs before we
- * had a real response. Every field is optional and the adapter is defensive.
- * Tighten these once samples/ holds real responses (see scripts/analyse-samples.ts).
+ * Raw Data Thistle shapes, checked against real responses in the spike (Dec 2026).
+ * Quirks: empty `properties` is `[]`, not `{}`. `place` has only name and
+ * place_id when a `fields` param is sent. Place has both `lat`/`lon` and `lng`.
  */
 
-export type DTProperties = Record<string, unknown>;
+export type DTProperties = Record<string, unknown> | unknown[];
 
 export interface DTTicket {
   url?: string;
@@ -17,7 +17,8 @@ export interface DTTicket {
 
 export interface DTPerformance {
   ts?: string;
-  time_unknown?: boolean;
+  time_unknown?: boolean | null;
+  duration?: number | null;
   properties?: DTProperties;
   tickets?: DTTicket[];
   links?: Array<{ url?: string; type?: string }>;
@@ -42,6 +43,8 @@ export interface DTSchedule {
   start_ts?: string;
   end_ts?: string;
   performances?: DTPerformance[];
+  performance_space?: string;
+  ticket_summary?: string;
   tickets?: DTTicket[];
   properties?: DTProperties;
   tags?: string[];

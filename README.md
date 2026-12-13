@@ -33,16 +33,38 @@ npm test
 - Venue data comes only from what is embedded in event records; no Place Data calls.
 - Every request is logged with its purpose.
 
-## Open questions: status
+## Spike findings (13 Dec 2026, 12 requests)
 
-Answers go here once the spike has run.
+**Headline: the free-tier API does not expose captioned or subtitled screenings.** Across 100 London events, including 80 films and 5,664 showings at Vue, Odeon, Cineworld, Picturehouse and Everyman, **no event, schedule or performance had a single property**. `tags=subtitled` and `tags=captioned` return nothing UK-wide, and so do `name=subtitled` and `name=caption`. No field, including descriptions, contains caption wording. Until Data Thistle says where this data lives, the adapter produces zero screenings from real data.
+
+Raw responses are in `samples/` locally. They are gitignored, because the ToS limits caching to 24h.
 
 | # | Question | Answer |
 |---|---|---|
-| 1–2 | Event / schedule / performance shape | pending spike |
-| 3–5 | Where captioning and accessibility are flagged | pending spike |
-| 6–7 | Venue fields and booking links on the free tier | pending spike |
-| 8 | Total count in response | pending spike |
-| 9 | Dataset sizes | pending dry-run |
-| 10–14 | Quota and sync semantics | need Data Thistle docs/support, or observation over several days |
-| 15–17 | Product | for the team to decide |
+| 1 | What is an event? | **One film** (e.g. "Avengers: Doomsday"), not per venue. `town=London` gives that film's London schedules (42 venues for Avengers). |
+| 2 | Schedules shape | `schedules[]` has one entry per venue, with `place` embedded. `schedules[].performances[]` has one entry per showing: `ts`, `time_unknown`, `duration`, `tickets`, `properties`, `links`. Other schedule keys: `start_ts`, `end_ts`, `performance_space` and `ticket_summary` (both empty in samples). |
+| 3 | Where is captioning flagged? | **Nowhere visible on the free tier.** All `properties` were empty, at every level. Empty properties come back as `[]`, not `{}`. |
+| 4 | English captioned vs foreign subtitled? | A `foreign` tag exists on some films (event level). Nothing marks English captions. |
+| 5 | Other accessibility (AD, relaxed)? | None found. |
+| 6 | Venue data | **Depends on `fields`.** With `fields=...schedules...`, `place` is only `{name, place_id}`. With no `fields` param it includes `address`, `town`, `postal_code`, `lat`, `lon` (and `lng`). That's enough for postcode/radius search. The client now sends no `fields` by default. |
+| 7 | Booking links | Yes, per performance: `links[{type:"booking", url}]`. The URL is a `datathistle.com/details/...` redirect. Render it as a link only. |
+| 8 | Total count? | **No.** Pagination uses `Link: <...>; rel="next"` and `X-Next` headers. |
+| 9 | Dataset sizes | London films: more than 5 pages of 20 (not paged to the end). `npm run dry-run` pages through with `fields=event_id` to measure it. Not run yet. |
+| 10 | Do empty pages cost quota? | **Yes**, every request counts. |
+| 11 | Quota window / visibility | **Calendar month.** Headers `X-RateLimit-Limit: 1000`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (1 Jan 2027 00:00 UTC). The client returns `quotaRemaining`. |
+| 12–14 | `since` / deleted semantics | Not tested yet; needs observation over several days. |
+| 15–17 | Product | For the team to decide. |
+
+Other API quirks:
+- `tags=[film]` (the documented bracket form) returns `[]`, while `tags=film` works. The comma-separated multi-tag form is untested.
+- Film certificate isn't a field; it only appears in image `alt_text` (e.g. "Primetime 15").
+- The default window really is 2 weeks: showings ran from now to +14 days.
+
+## Next step: ask Data Thistle
+
+Their website shows captioned screenings, so the data exists somewhere. Questions for support:
+1. Where are subtitled, captioned and audio-described performances flagged in the API: performance `properties`, a tag, or something else?
+2. Is that data limited to a paid tier?
+3. What syntax filters on more than one tag?
+
+If it's paid-only or not in the API, we need a different source (e.g. venue feeds), and the adapter boundary means only `src/datathistle/` gets replaced.

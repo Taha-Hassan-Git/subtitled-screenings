@@ -2,10 +2,14 @@
  * Maps Data Thistle events to our Screening type. The rest of the app depends
  * on this module's output only, so the source can be swapped.
  *
- * Classification is PROVISIONAL: the patterns below are guesses until the spike
- * shows where (and how) Data Thistle flags captioned screenings. They read flags
- * from four levels: event tags, event properties, schedule tags/properties, and
- * performance properties. Performance-level flags win when an event has any.
+ * Shape (confirmed in the spike): event = one film; event.schedules = one per
+ * venue; schedule.performances = individual showings.
+ *
+ * Classification is UNPROVEN: on the free tier the spike found no caption or
+ * subtitle flags anywhere (0 properties across 5,664 London showings; no
+ * `subtitled`/`captioned` tags; no matching names). The patterns below are
+ * guesses that will match if flags ever appear in tags or properties at event,
+ * schedule or performance level. Performance-level flags win when present.
  */
 import type { AccessibilityFeature, Screening, TextTrack, Venue } from "../screening.ts";
 import type { DTEvent, DTPerformance, DTProperties, DTSchedule, DTTicket } from "./types.ts";
@@ -73,6 +77,11 @@ function firstTicketUrl(...lists: Array<DTTicket[] | undefined>): string | undef
   return undefined;
 }
 
+/** Spike: booking URLs live in performance.links with type "booking" (a datathistle.com redirect). */
+function bookingLink(links: DTPerformance["links"]): string | undefined {
+  return links?.find((l) => l.type === "booking" && l.url)?.url;
+}
+
 function num(v: unknown): number | undefined {
   const n = typeof v === "number" ? v : typeof v === "string" ? parseInt(v, 10) : NaN;
   return Number.isFinite(n) ? n : undefined;
@@ -119,7 +128,7 @@ export function toScreenings(event: DTEvent): Screening[] {
         timeUnknown: perf.time_unknown === true,
         textTrack: c.textTrack,
         accessibility: c.accessibility,
-        bookingUrl: firstTicketUrl(perf.tickets, schedule.tickets),
+        bookingUrl: bookingLink(perf.links) ?? firstTicketUrl(perf.tickets, schedule.tickets),
         matchedFlags: c.matched,
       });
     }

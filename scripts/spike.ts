@@ -18,6 +18,7 @@ async function save(name: string, query: Parameters<DataThistleClient["events"]>
   return page;
 }
 
+// Spike finding: no `fields` param, so `place` keeps its address and lat/lon.
 await save("01-london-films-limit1", { tags: ["film"], town: "London", limit: 1 });
 await save("02-london-films-limit20", { tags: ["film"], town: "London", limit: 20 });
 const captionTag = process.argv[2];

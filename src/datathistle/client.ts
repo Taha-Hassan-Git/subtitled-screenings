@@ -9,7 +9,13 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { DTEvent } from "./types.ts";
 
-export const DEFAULT_FIELDS = ["event_id", "name", "schedules", "tags", "properties", "links"] as const;
+/**
+ * Spike finding: passing `fields=...schedules...` strips `place` down to
+ * {name, place_id}. With no `fields` param, `place` includes address, town,
+ * postal_code, lat and lon. So the default is to send no `fields`. Use
+ * ID_FIELDS only when the venue doesn't matter.
+ */
+export const ID_FIELDS = ["event_id"] as const;
 export const MAX_PAGE_SIZE = 20;
 export const MONTHLY_QUOTA = 1000;
 
@@ -35,8 +41,12 @@ export interface EventsQuery {
 
 export interface EventsPage {
   events: DTEvent[];
-  /** Total matching events, if the API told us (body or header). */
+  /** Total matching events, if the API told us. Spike: Data Thistle never does. */
   total?: number;
+  /** Spike: pagination is via `Link: rel="next"` / `X-Next` headers. */
+  hasNext: boolean;
+  /** From X-RateLimit-Remaining: requests left this calendar month. */
+  quotaRemaining?: number;
   status: number;
   headers: Record<string, string>;
   /** The parsed body, untouched, for saving as a sample. */
@@ -69,13 +79,16 @@ export function configFromEnv(purpose?: string): ClientConfig {
   };
 }
 
-/** Data Thistle takes array params as JSON-ish `[a,b]`, e.g. tags=[film,!comedy]. */
+/**
+ * Spike finding: `tags=[film]` returns nothing, `tags=film` works. Multiple tags
+ * are sent comma-separated; that form is UNTESTED.
+ */
 function encodeQuery(q: EventsQuery): URLSearchParams {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(q)) {
     if (v === undefined) continue;
     if (k === "fields") p.set(k, (v as string[]).join(","));
-    else if (Array.isArray(v)) p.set(k, `[${v.join(",")}]`);
+    else if (Array.isArray(v)) p.set(k, v.join(","));
     else p.set(k, String(v));
   }
   return p;
@@ -124,7 +137,7 @@ export class DataThistleClient {
         `Refusing request ${this.requestsThisRun + 1}: DATATHISTLE_MAX_REQUESTS_PER_RUN=${this.cfg.maxRequestsPerRun}`,
       );
     }
-    const q: EventsQuery = { fields: DEFAULT_FIELDS, ...query };
+    const q: EventsQuery = { ...query };
     if (q.limit !== undefined && q.limit > MAX_PAGE_SIZE) q.limit = MAX_PAGE_SIZE;
     const params = encodeQuery(q);
     const headers: Record<string, string> = { Accept: "application/json" };
@@ -169,7 +182,16 @@ export class DataThistleClient {
       });
     }
     if (error) throw new Error(error);
-    return { events: extractEvents(body), total: extractTotal(body, resHeaders), status, headers: resHeaders, raw: body };
+    const remaining = Number(resHeaders["x-ratelimit-remaining"]);
+    return {
+      events: extractEvents(body),
+      total: extractTotal(body, resHeaders),
+      hasNext: !!resHeaders["x-next"] || /rel="next"/.test(resHeaders["link"] ?? ""),
+      quotaRemaining: Number.isFinite(remaining) ? remaining : undefined,
+      status,
+      headers: resHeaders,
+      raw: body,
+    };
   }
 }
 
