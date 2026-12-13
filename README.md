@@ -37,6 +37,8 @@ npm test
 
 **Headline: the free-tier API does not expose captioned or subtitled screenings.** Across 100 London events, including 80 films and 5,664 showings at Vue, Odeon, Cineworld, Picturehouse and Everyman, **no event, schedule or performance had a single property**. `tags=subtitled` and `tags=captioned` return nothing UK-wide, and so do `name=subtitled` and `name=caption`. No field, including descriptions, contains caption wording. Until Data Thistle says where this data lives, the adapter produces zero screenings from real data.
 
+**Checked against a known captioned showing** (Avengers: Doomsday, Odeon Acton, Wed 16 Dec 2026 10:20, supplied by the team). The API has that showing, but it is identical to the other 40 showings of the film at Odeon Acton that day: `properties: []`, `tickets: []`, `duration: null`, and a booking link in the same format. A London name search for "Avengers: Doomsday" returns one event only, so there is no separate captioned listing either. IMAX, 3D, captioned and standard showings are all merged into one undifferentiated list.
+
 Raw responses are in `samples/` locally. They are gitignored, because the ToS limits caching to 24h.
 
 | # | Question | Answer |
